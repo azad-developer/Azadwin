@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AZAD | PAYMENT REQUESTS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background: #020617; color: white; font-family: 'Inter', sans-serif; }
+        .req-card { background: #0f172a; border: 1px solid rgba(255,255,255,0.05); border-radius: 16px; }
+        .tab-btn { padding: 10px 20px; border-radius: 12px; font-weight: 800; font-size: 10px; cursor: pointer; transition: 0.3s; }
+        .tab-active { background: #3b82f6; color: white; box-shadow: 0 4px 15px rgba(59, 130, 246, 0.3); }
+        .nav-link { font-[900] uppercase tracking-widest text-[10px] text-gray-500 hover:text-blue-400 transition; }
+        .active-nav { color: #3b82f6 !important; border-bottom: 2px solid #3b82f6; padding-bottom: 4px; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <nav class="flex flex-col md:flex-row justify-between items-center mb-10 gap-6">
+        <h1 class="text-xl font-black uppercase tracking-tighter text-blue-500">Azad Finance Desk</h1>
+        <div class="flex gap-6">
+            <a href="azad-786-master-dash.html" class="nav-link">Dashboard</a>
+            <a href="azad-user-control-99.html" class="nav-link">Users</a>
+            <a href="azad-pay-requests-01.html" class="nav-link active-nav">Requests</a>
+        </div>
+    </nav>
+
+    <div class="flex gap-3 mb-8 bg-slate-900/50 p-2 rounded-2xl w-fit">
+        <div id="depBtn" onclick="toggleTab('Deposits')" class="tab-btn tab-active uppercase">Deposit Requests</div>
+        <div id="withBtn" onclick="toggleTab('Withdrawals')" class="tab-btn text-gray-500 uppercase">Withdrawal Requests</div>
+    </div>
+
+    <div id="requestContainer" class="space-y-4">
+        </div>
+
+    <script>
+        // Security Check [cite: 2025-12-17]
+        if(localStorage.getItem('azad_auth') !== 'active_786') { window.location.href = 'login.html'; }
+
+        // Config
+        const firebaseConfig = { apiKey: "YOUR_KEY", databaseURL: "YOUR_URL" };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        let currentTab = 'Deposits';
+
+        function toggleTab(tab) {
+            currentTab = tab;
+            document.getElementById('depBtn').className = tab === 'Deposits' ? 'tab-btn tab-active uppercase' : 'tab-btn text-gray-500 uppercase';
+            document.getElementById('withBtn').className = tab === 'Withdrawals' ? 'tab-btn tab-active uppercase' : 'tab-btn text-gray-500 uppercase';
+            fetchRequests();
+        }
+
+        function fetchRequests() {
+            const container = document.getElementById('requestContainer');
+            db.ref('Requests/' + currentTab).on('value', snap => {
+                container.innerHTML = "";
+                if(!snap.exists()) {
+                    container.innerHTML = "<p class='text-center py-20 text-gray-600 font-bold uppercase tracking-widest'>No Pending Requests</p>";
+                    return;
+                }
+                snap.forEach(child => {
+                    const r = child.val();
+                    const id = child.key;
+                    container.innerHTML += `
+                        <div id="card-${id}" class="req-card p-6 flex flex-col md:flex-row justify-between items-center gap-4">
+                            <div class="flex-1">
+                                <p class="text-[10px] font-bold text-blue-400 uppercase tracking-widest">${r.userID}</p>
+                                <h3 class="text-2xl font-black mt-1">₹${r.amount}</h3>
+                                <p class="text-[10px] text-gray-500 mt-2">Details: ${r.utr || 'Bank Transfer Request'}</p>
+                                <p class="text-[9px] text-gray-600">${r.timestamp}</p>
+                            </div>
+                            <div class="flex gap-3 w-full md:w-auto">
+                                <button onclick="handleAction('${id}', '${r.userID}', ${r.amount}, 'Approve')" class="flex-1 md:flex-none bg-emerald-600 hover:bg-emerald-500 text-white px-6 py-3 rounded-xl font-black text-[10px] uppercase transition">Approve</button>
+                                <button onclick="handleAction('${id}', '${r.userID}', ${r.amount}, 'Reject')" class="flex-1 md:flex-none bg-rose-600/10 text-rose-500 border border-rose-500/20 px-6 py-3 rounded-xl font-black text-[10px] uppercase hover:bg-rose-600 hover:text-white transition">Reject</button>
+                            </div>
+                        </div>`;
+                });
+            });
+        }
+
+        function handleAction(reqID, uID, amt, action) {
+            if(confirm(`Confirm ${action} for ₹${amt}?`)) {
+                const userRef = db.ref('Users/' + uID + '/balance');
+                
+                // 1. Update Balance Logic
+                if(action === 'Approve' && currentTab === 'Deposits') {
+                    userRef.transaction(b => (b || 0) + amt);
+                } else if(action === 'Reject' && currentTab === 'Withdrawals') {
+                    // Refund if rejected (Withdrawal amount was deducted instantly)
+                    userRef.transaction(b => (b || 0) + amt);
+                }
+
+                // 2. Visual Feedback (Status Change)
+                const card = document.getElementById('card-' + reqID);
+                card.style.opacity = "0.5";
+                card.innerHTML = `<div class="w-full text-center font-black uppercase tracking-widest ${action === 'Approve' ? 'text-emerald-500' : 'text-rose-500'}">${action}ed Successfully! Deleting in 1 min...</div>`;
+
+                // 3. Remove from Pending immediately
+                db.ref('Requests/' + currentTab + '/' + reqID).remove();
+
+                // 4. Ghost Delete Logic: 1 minute baad full cleanup [cite: 2025-12-17]
+                setTimeout(() => {
+                    card.remove();
+                    console.log("Transaction record cleaned up.");
+                }, 60000); 
+            }
+        }
+
+        fetchRequests();
+    </script>
+</body>
+</html>

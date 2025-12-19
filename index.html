@@ -1,0 +1,180 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Azad Win | 2X Rewards</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background: #0b1120; font-family: 'Inter', sans-serif; color: white; -webkit-tap-highlight-color: transparent; }
+        .wallet-card { background: linear-gradient(135deg, #3b82f6 0%, #1e40af 100%); border-radius: 24px; }
+        .game-card { background: #1e293b; border: 1px solid rgba(255,255,255,0.05); border-radius: 20px; }
+        .btn-press:active { transform: scale(0.95); }
+        @keyframes pulse-gold { 0% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0.4); } 70% { box-shadow: 0 0 0 10px rgba(250, 204, 21, 0); } 100% { box-shadow: 0 0 0 0 rgba(250, 204, 21, 0); } }
+        .timer-active { animation: pulse-gold 2s infinite; }
+    </style>
+</head>
+<body class="pb-24">
+
+    <div class="p-4">
+        <div class="wallet-card p-6 shadow-2xl shadow-blue-900/40 relative overflow-hidden">
+            <div class="absolute top-0 right-0 p-4 opacity-10 text-6xl"><i class="fa-solid fa-wallet"></i></div>
+            <div class="relative z-10">
+                <div class="flex justify-between items-center mb-2">
+                    <p class="text-[10px] font-black uppercase tracking-[3px] text-blue-100">AZAD WIN WALLET</p>
+                    <span class="bg-emerald-500 text-[8px] font-bold px-2 py-1 rounded-full text-white">LIVE SYNC</span>
+                </div>
+                <h2 class="text-4xl font-black mb-4 tracking-tighter">₹ <span id="balance">0.00</span></h2>
+                <div class="grid grid-cols-2 gap-3">
+                    <button onclick="location.href='deposit.html'" class="bg-white text-blue-700 py-3 rounded-xl font-black text-[11px] btn-press shadow-lg uppercase">Deposit</button>
+                    <button onclick="handleWithdraw()" class="bg-blue-500/30 backdrop-blur-md border border-white/20 text-white py-3 rounded-xl font-black text-[11px] btn-press uppercase">Withdraw</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="px-4">
+        <div class="game-card p-4 flex justify-between items-center timer-active">
+            <div>
+                <p class="text-[9px] text-gray-500 font-bold uppercase tracking-widest">Period ID</p>
+                <p id="periodId" class="text-sm font-mono font-bold text-blue-400">Loading...</p>
+            </div>
+            <div class="text-right">
+                <p class="text-[9px] text-gray-500 font-bold uppercase tracking-widest">Time Remaining</p>
+                <p id="timer" class="text-2xl font-mono font-black text-yellow-400">00:00</p>
+            </div>
+        </div>
+    </div>
+
+    <div class="p-4 grid grid-cols-2 gap-4">
+        <button onclick="openBetModal('Green')" class="bg-emerald-600 p-6 rounded-[2rem] btn-press shadow-lg shadow-emerald-900/20 flex flex-col items-center">
+            <i class="fa-solid fa-circle-dot text-3xl mb-2"></i>
+            <span class="font-black text-xs">JOIN GREEN</span>
+            <span class="text-[8px] mt-1 bg-black/20 px-2 py-0.5 rounded">Win 2X</span>
+        </button>
+        <button onclick="openBetModal('Red')" class="bg-rose-600 p-6 rounded-[2rem] btn-press shadow-lg shadow-rose-900/20 flex flex-col items-center">
+            <i class="fa-solid fa-circle-stop text-3xl mb-2"></i>
+            <span class="font-black text-xs">JOIN RED</span>
+            <span class="text-[8px] mt-1 bg-black/20 px-2 py-0.5 rounded">Win 2X</span>
+        </button>
+    </div>
+
+    <div class="px-4 mt-2">
+        <div class="flex justify-between items-center mb-3">
+            <h3 class="text-[10px] font-black text-gray-500 uppercase tracking-widest">Recent Trends</h3>
+            <button class="text-[9px] text-blue-400 font-bold uppercase">View All</button>
+        </div>
+        <div id="historyList" class="flex gap-2 overflow-x-auto pb-4">
+            </div>
+    </div>
+
+    <nav class="fixed bottom-0 w-full bg-[#1e293b]/90 backdrop-blur-xl border-t border-white/5 flex justify-around p-4 z-50">
+        <button class="text-blue-500 flex flex-col items-center"><i class="fa-solid fa-house"></i><span class="text-[8px] mt-1 font-bold">HOME</span></button>
+        <button onclick="location.href='invite.html'" class="text-gray-500 flex flex-col items-center"><i class="fa-solid fa-user-plus"></i><span class="text-[8px] mt-1 font-bold">INVITE</span></button>
+        <button onclick="location.href='profile.html'" class="text-gray-500 flex flex-col items-center"><i class="fa-solid fa-user-gear"></i><span class="text-[8px] mt-1 font-bold">ME</span></button>
+    </nav>
+
+    <script>
+        // 1. CONFIGURATION (Replace with your Firebase Info)
+        const firebaseConfig = { apiKey: "YOUR_API_KEY", databaseURL: "YOUR_DB_URL" };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // 2. USER REGISTRATION & ₹5 BONUS [cite: 2025-12-17]
+        let userId = localStorage.getItem('azadUser') || "AZ" + Math.floor(Math.random()*90000);
+        localStorage.setItem('azadUser', userId);
+
+        const userRef = db.ref('Users/' + userId);
+        userRef.once('value', snap => {
+            if(!snap.exists()) {
+                userRef.set({
+                    balance: 5.00, // [cite: 2025-12-17]
+                    joinedAt: Date.now(),
+                    status: 'active'
+                });
+            }
+        });
+
+        // 3. REAL-TIME BALANCE SYNC
+        userRef.on('value', s => {
+            document.getElementById('balance').innerText = (s.val().balance || 0).toFixed(2);
+        });
+
+        // 4. GAME TIMER (60 SECONDS CYCLE)
+        setInterval(() => {
+            const now = new Date();
+            const sec = now.getSeconds();
+            const left = 60 - sec;
+            const pid = now.getFullYear() + "" + (now.getMonth()+1) + "" + now.getDate() + "" + (now.getHours()*60 + now.getMinutes());
+            
+            document.getElementById('timer').innerText = `00:${left < 10 ? '0'+left : left}`;
+            document.getElementById('periodId').innerText = pid;
+
+            // Resetting for next round at 00
+            if(left === 60) { loadHistory(); }
+        }, 1000);
+
+        // 5. BETTING LOGIC (WIN 2X)
+        function openBetModal(color) {
+            let amount = prompt(`Enter Bet Amount on ${color}:`, "10");
+            if(amount && amount >= 2) {
+                userRef.once('value', snap => {
+                    let bal = snap.val().balance;
+                    if(bal >= amount) {
+                        // Deduct Balance
+                        userRef.update({ balance: bal - amount });
+                        // Record Bet
+                        db.ref('CurrentPeriodBets/' + userId).set({
+                            color: color,
+                            amount: parseFloat(amount),
+                            timestamp: Date.now()
+                        });
+                        alert(`Bet Placed on ${color}! If you win, you get ₹${amount * 2}`); // 2X logic
+                    } else {
+                        alert("In-sufficient Balance!");
+                    }
+                });
+            }
+        }
+
+        // 6. WITHDRAWAL LOGIC (Instant Wallet Deduction)
+        function handleWithdraw() {
+            let wAmt = prompt("Withdrawal Amount (Min ₹100):");
+            if(wAmt && wAmt >= 100) {
+                userRef.once('value', snap => {
+                    let bal = snap.val().balance;
+                    if(bal >= wAmt) {
+                        userRef.update({ balance: bal - wAmt }).then(() => {
+                            db.ref('Requests/Withdrawals').push({
+                                userID: userId,
+                                amount: parseFloat(wAmt),
+                                timestamp: new Date().toLocaleString()
+                            });
+                            alert("Request Sent! Amount deducted from wallet.");
+                        });
+                    } else { alert("Balance too low!"); }
+                });
+            }
+        }
+
+        // 7. RESULT HISTORY
+        function loadHistory() {
+            db.ref('GameHistory').limitToLast(10).on('value', snap => {
+                const list = document.getElementById('historyList');
+                list.innerHTML = "";
+                snap.forEach(child => {
+                    const res = child.val();
+                    list.innerHTML += `
+                        <div class="flex-shrink-0 w-10 h-10 rounded-full ${res.color === 'Green' ? 'bg-emerald-500' : 'bg-rose-500'} flex items-center justify-center font-bold text-[10px] border-4 border-white/10 shadow-lg">
+                            ${res.color[0]}
+                        </div>`;
+                });
+            });
+        }
+        loadHistory();
+    </script>
+</body>
+</html>

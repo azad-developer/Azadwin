@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AZAD | USER CONTROL</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background: #020617; color: white; font-family: 'Inter', sans-serif; }
+        .user-card { background: #0f172a; border: 1px solid rgba(255,255,255,0.05); border-radius: 16px; transition: all 0.3s; }
+        .user-card:hover { border-color: #3b82f6; background: #131c31; }
+        .nav-link { font-[900] uppercase tracking-widest text-[10px] text-gray-500 hover:text-blue-400 transition; }
+        .active-nav { color: #3b82f6 !important; border-bottom: 2px solid #3b82f6; padding-bottom: 4px; }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <nav class="flex flex-col md:flex-row justify-between items-center mb-10 gap-6">
+        <div class="flex items-center gap-3">
+            <h1 class="text-xl font-black uppercase tracking-tighter text-blue-500">Azad Control Center</h1>
+        </div>
+        <div class="flex gap-6">
+            <a href="azad-786-master-dash.html" class="nav-link">Dashboard</a>
+            <a href="azad-user-control-99.html" class="nav-link active-nav">Users</a>
+            <a href="azad-pay-requests-01.html" class="nav-link">Requests</a>
+        </div>
+    </nav>
+
+    <div class="mb-8 flex gap-4">
+        <div class="relative flex-1">
+            <i class="fa-solid fa-magnifying-glass absolute left-4 top-4 text-gray-500"></i>
+            <input type="text" id="searchInput" onkeyup="searchUser()" placeholder="Search User ID..." 
+                   class="w-full bg-slate-900 border border-white/10 p-4 pl-12 rounded-2xl outline-none focus:border-blue-500">
+        </div>
+        <div class="bg-blue-600 px-6 flex items-center rounded-2xl font-bold">
+            Total: <span id="totalUsers" class="ml-2">0</span>
+        </div>
+    </div>
+
+    <div id="userContainer" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        </div>
+
+    <script>
+        // Security Check [cite: 2025-12-17]
+        if(localStorage.getItem('azad_auth') !== 'active_786') { window.location.href = 'login.html'; }
+
+        // Config
+        const firebaseConfig = { apiKey: "YOUR_KEY", databaseURL: "YOUR_URL" };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // Load Users
+        function loadUsers() {
+            db.ref('Users').on('value', snap => {
+                const container = document.getElementById('userContainer');
+                container.innerHTML = "";
+                let count = 0;
+
+                snap.forEach(child => {
+                    const u = child.val();
+                    const id = child.key;
+                    count++;
+
+                    container.innerHTML += `
+                        <div class="user-card p-6 relative overflow-hidden">
+                            <div class="flex justify-between items-start mb-4">
+                                <div>
+                                    <p class="text-[10px] font-bold text-blue-400 uppercase tracking-widest">${id}</p>
+                                    <h3 class="text-xl font-black mt-1">₹${(u.balance || 0).toFixed(2)}</h3>
+                                </div>
+                                <span class="px-3 py-1 rounded-full text-[8px] font-black uppercase ${u.status === 'active' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'}">
+                                    ${u.status || 'active'}
+                                </span>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2 mt-6">
+                                <button onclick="editBalance('${id}', ${u.balance})" class="bg-blue-600/10 text-blue-500 py-2 rounded-lg text-[10px] font-bold uppercase hover:bg-blue-600 hover:text-white transition">Edit Balance</button>
+                                <button onclick="toggleStatus('${id}', '${u.status}')" class="bg-amber-600/10 text-amber-500 py-2 rounded-lg text-[10px] font-bold uppercase hover:bg-amber-600 hover:text-white transition">
+                                    ${u.status === 'blocked' ? 'Unblock' : 'Block User'}
+                                </button>
+                                <button onclick="loginAsUser('${id}')" class="bg-white/5 text-gray-400 py-2 rounded-lg text-[10px] font-bold uppercase hover:bg-white/10 transition">View Profile</button>
+                                <button onclick="deleteUser('${id}')" class="bg-rose-600/10 text-rose-500 py-2 rounded-lg text-[10px] font-bold uppercase hover:bg-rose-600 hover:text-white transition">Delete</button>
+                            </div>
+                        </div>`;
+                });
+                document.getElementById('totalUsers').innerText = count;
+            });
+        }
+
+        // 1. Edit Balance [cite: 2025-12-17]
+        function editBalance(id, current) {
+            const newBal = prompt(`Enter New Balance for ${id}:`, current);
+            if(newBal !== null) {
+                db.ref('Users/' + id).update({ balance: parseFloat(newBal) });
+            }
+        }
+
+        // 2. Block/Unblock [cite: 2025-12-17]
+        function toggleStatus(id, current) {
+            const newStatus = current === 'blocked' ? 'active' : 'blocked';
+            db.ref('Users/' + id).update({ status: newStatus });
+        }
+
+        // 3. Delete User [cite: 2025-12-17]
+        function deleteUser(id) {
+            if(confirm("Are you sure you want to PERMANENTLY delete this user?")) {
+                db.ref('Users/' + id).remove();
+            }
+        }
+
+        // 4. Search Function
+        function searchUser() {
+            let input = document.getElementById('searchInput').value.toLowerCase();
+            let cards = document.getElementsByClassName('user-card');
+            for (let i = 0; i < cards.length; i++) {
+                if (!cards[i].innerText.toLowerCase().includes(input)) {
+                    cards[i].style.display = "none";
+                } else {
+                    cards[i].style.display = "block";
+                }
+            }
+        }
+
+        loadUsers();
+    </script>
+</body>
+</html>

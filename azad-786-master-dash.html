@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AZAD | MASTER DASHBOARD</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background: #020617; color: white; font-family: 'Inter', sans-serif; font-size: 13px; }
+        .stat-card { background: #0f172a; border: 1px solid rgba(59, 130, 246, 0.2); border-radius: 20px; }
+        .control-panel { background: linear-gradient(180deg, #1e293b 0%, #0f172a 100%); border-top: 2px solid #3b82f6; }
+        .nav-link { font-[900] uppercase tracking-widest text-[10px] text-gray-500 hover:text-blue-400 transition; }
+        .active-nav { color: #3b82f6 !important; border-bottom: 2px solid #3b82f6; padding-bottom: 4px; }
+    </style>
+</head>
+<body class="p-4 md:p-8 pb-32">
+
+    <nav class="flex flex-col md:flex-row justify-between items-center mb-10 gap-6">
+        <div class="flex items-center gap-3">
+            <div class="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center shadow-lg shadow-blue-900/40">
+                <i class="fa-solid fa-bolt"></i>
+            </div>
+            <h1 class="text-xl font-black uppercase tracking-tighter">Azad Master Dash</h1>
+        </div>
+        <div class="flex gap-6">
+            <a href="azad-786-master-dash.html" class="nav-link active-nav">Dashboard</a>
+            <a href="azad-user-control-99.html" class="nav-link">Users</a>
+            <a href="azad-pay-requests-01.html" class="nav-link">Requests</a>
+            <button onclick="logout()" class="nav-link text-rose-500">Logout</button>
+        </div>
+    </nav>
+
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8">
+        <div class="stat-card p-5">
+            <p class="text-[9px] font-bold text-gray-500 uppercase">Live Period</p>
+            <h2 id="livePeriod" class="text-lg font-mono font-bold text-blue-400">---</h2>
+        </div>
+        <div class="stat-card p-5">
+            <p class="text-[9px] font-bold text-gray-500 uppercase">Time Left</p>
+            <h2 id="liveTimer" class="text-2xl font-mono font-black text-yellow-500">00:00</h2>
+        </div>
+        <div class="stat-card p-5 border-emerald-500/20">
+            <p class="text-[9px] font-bold text-emerald-500 uppercase">Total Green Bet</p>
+            <h2 id="greenTotal" class="text-xl font-black">₹0</h2>
+        </div>
+        <div class="stat-card p-5 border-rose-500/20">
+            <p class="text-[9px] font-bold text-rose-500 uppercase">Total Red Bet</p>
+            <h2 id="redTotal" class="text-xl font-black">₹0</h2>
+        </div>
+    </div>
+
+    <div class="stat-card overflow-hidden">
+        <div class="p-4 border-b border-white/5 flex justify-between items-center">
+            <h3 class="font-black text-xs uppercase tracking-widest">Live Betting Monitor</h3>
+            <span class="bg-blue-600/10 text-blue-500 text-[10px] px-3 py-1 rounded-full font-bold">REAL-TIME</span>
+        </div>
+        <div class="overflow-x-auto">
+            <table class="w-full text-left">
+                <thead class="bg-black/20 text-[10px] uppercase text-gray-500">
+                    <tr>
+                        <th class="p-4">User ID</th>
+                        <th class="p-4">Choice</th>
+                        <th class="p-4">Amount</th>
+                        <th class="p-4">Time</th>
+                    </tr>
+                </thead>
+                <tbody id="betTable" class="divide-y divide-white/5">
+                    </tbody>
+            </table>
+        </div>
+    </div>
+
+    <div class="fixed bottom-0 left-0 w-full p-4 md:p-6 control-panel shadow-2xl z-50">
+        <div class="max-w-4xl mx-auto flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="text-center md:text-left">
+                <p class="text-[10px] font-black text-blue-400 uppercase">Master Override Control</p>
+                <p class="text-[9px] text-gray-500 italic">Select winner before 10s remaining</p>
+            </div>
+            <div class="flex gap-4 w-full md:w-auto">
+                <button onclick="override('Green')" class="flex-1 md:flex-none bg-emerald-600 hover:bg-emerald-500 px-8 py-3 rounded-xl font-black text-xs transition active:scale-95 uppercase">Force Green</button>
+                <button onclick="override('Red')" class="flex-1 md:flex-none bg-rose-600 hover:bg-rose-500 px-8 py-3 rounded-xl font-black text-xs transition active:scale-95 uppercase">Force Red</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Security Check [cite: 2025-12-17]
+        if(localStorage.getItem('azad_auth') !== 'active_786') { window.location.href = 'login.html'; }
+
+        // Config
+        const firebaseConfig = { apiKey: "YOUR_KEY", databaseURL: "YOUR_URL" };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // Timer & Period Sync
+        setInterval(() => {
+            const now = new Date();
+            const sec = now.getSeconds();
+            const left = 60 - sec;
+            const pid = now.getFullYear() + "" + (now.getMonth()+1) + "" + now.getDate() + "" + (now.getHours()*60 + now.getMinutes());
+            
+            document.getElementById('liveTimer').innerText = `00:${left < 10 ? '0'+left : left}`;
+            document.getElementById('livePeriod').innerText = pid;
+
+            // At 00: Auto Process Result based on lowest bet if not overridden
+            if(left === 1) { processAutoResult(); }
+        }, 1000);
+
+        // Load Live Bets
+        db.ref('CurrentPeriodBets').on('value', snap => {
+            const table = document.getElementById('betTable');
+            let gTotal = 0, rTotal = 0;
+            table.innerHTML = "";
+
+            snap.forEach(child => {
+                const bet = child.val();
+                if(bet.color === 'Green') gTotal += bet.amount;
+                else rTotal += bet.amount;
+
+                table.innerHTML += `
+                    <tr class="hover:bg-white/5 transition">
+                        <td class="p-4 font-mono text-blue-400">${child.key}</td>
+                        <td class="p-4"><span class="px-3 py-1 rounded-full text-[9px] font-bold ${bet.color === 'Green' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-rose-500/10 text-rose-500'}">${bet.color}</span></td>
+                        <td class="p-4 font-black">₹${bet.amount}</td>
+                        <td class="p-4 text-gray-500 text-[10px]">${new Date(bet.timestamp).toLocaleTimeString()}</td>
+                    </tr>`;
+            });
+            document.getElementById('greenTotal').innerText = "₹" + gTotal;
+            document.getElementById('redTotal').innerText = "₹" + rTotal;
+        });
+
+        // 50s Override Function [cite: 2025-12-17]
+        function override(color) {
+            const sec = new Date().getSeconds();
+            if(sec > 50) {
+                alert("Too late! Winner already processing.");
+                return;
+            }
+            db.ref('AdminControl/Override').set({ winner: color, timestamp: Date.now() });
+            alert("SUCCESS: Winner forced to " + color);
+        }
+
+        function logout() {
+            localStorage.clear();
+            window.location.href = 'login.html';
+        }
+    </script>
+</body>
+</html>

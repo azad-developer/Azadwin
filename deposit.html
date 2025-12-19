@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Azad Win | Add Cash</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-database.js"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+    <style>
+        body { background: #0f172a; color: white; font-family: 'Inter', sans-serif; }
+        .glass-card { background: #1e293b; border: 1px solid rgba(255,255,255,0.05); border-radius: 24px; }
+        .step-num { background: #3b82f6; width: 20px; height: 20px; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-size: 10px; font-weight: bold; }
+    </style>
+</head>
+<body class="p-4 md:flex md:justify-center">
+
+    <div class="max-w-md w-full">
+        <div class="flex items-center gap-4 mb-6 pt-2">
+            <button onclick="history.back()" class="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center">
+                <i class="fa-solid fa-arrow-left"></i>
+            </button>
+            <h1 class="text-xl font-black uppercase tracking-tight">Deposit Funds</h1>
+        </div>
+
+        <div class="glass-card p-6 mb-4 shadow-xl">
+            <div class="flex items-center gap-2 mb-4">
+                <span class="step-num">1</span>
+                <p class="text-[10px] font-black uppercase text-blue-400 tracking-widest">Pay Using QR/UPI</p>
+            </div>
+            
+            <div class="flex flex-col items-center bg-white/5 rounded-2xl p-6 border border-white/5 mb-4">
+                <div class="bg-white p-3 rounded-2xl mb-4 shadow-2xl">
+                    <img src="https://api.qrserver.com/v1/create-qr-code/?size=180x180&data=manjurul.bpt@gmail.com" 
+                         alt="Payment QR" class="w-32 h-32 md:w-40 md:h-40">
+                </div>
+                <p class="text-[10px] text-gray-500 font-bold uppercase mb-3">Or Copy UPI ID Below</p>
+                
+                <div class="w-full flex justify-between items-center bg-black/40 p-4 rounded-xl border border-white/10">
+                    <p id="upiId" class="text-xs font-mono font-bold text-blue-300">manjurul.bpt@gmail.com</p>
+                    <button onclick="copyUPI()" class="text-[10px] font-black text-white bg-blue-600 px-3 py-1 rounded-md uppercase">Copy</button>
+                </div>
+            </div>
+            
+            <p class="text-[9px] text-rose-400 font-bold italic text-center">Note: Send only ₹100 or more. Payment reflects in 5-10 mins.</p>
+        </div>
+
+        <div class="glass-card p-6 shadow-xl">
+            <div class="flex items-center gap-2 mb-6">
+                <span class="step-num">2</span>
+                <p class="text-[10px] font-black uppercase text-blue-400 tracking-widest">Submit Transaction Details</p>
+            </div>
+
+            <div class="space-y-5">
+                <div>
+                    <label class="text-[10px] font-bold text-gray-500 uppercase ml-1">Deposit Amount (₹)</label>
+                    <input type="number" id="amount" placeholder="Min 100" 
+                           class="w-full bg-black/30 border border-white/10 p-4 rounded-xl mt-1 text-sm outline-none focus:border-blue-500 transition-all">
+                </div>
+
+                <div>
+                    <label class="text-[10px] font-bold text-gray-500 uppercase ml-1">12 Digit UTR / Ref Number</label>
+                    <input type="text" id="utr" placeholder="Enter UTR Number" maxlength="12"
+                           class="w-full bg-black/30 border border-white/10 p-4 rounded-xl mt-1 text-sm outline-none focus:border-blue-500 transition-all font-mono">
+                </div>
+
+                <button onclick="submitRequest()" 
+                        class="w-full bg-blue-600 py-4 rounded-xl font-black text-sm shadow-lg shadow-blue-900/40 active:scale-95 transition-all">
+                    SUBMIT TO ADMIN
+                </button>
+            </div>
+        </div>
+
+        <p class="text-center text-[10px] text-gray-600 mt-8 font-bold uppercase tracking-widest">Secure 256-bit Encryption Active</p>
+    </div>
+
+    <script>
+        // CONFIG
+        const firebaseConfig = { apiKey: "YOUR_API_KEY", databaseURL: "YOUR_DB_URL" };
+        firebase.initializeApp(firebaseConfig);
+        const db = firebase.database();
+
+        // Copy Function
+        function copyUPI() {
+            const upi = document.getElementById('upiId').innerText;
+            navigator.clipboard.writeText(upi);
+            alert("UPI ID Copied! Ab apne App (PhonePe/GPay) mein jaakar pay karein.");
+        }
+
+        // Submission Logic
+        function submitRequest() {
+            const amt = document.getElementById('amount').value;
+            const utr = document.getElementById('utr').value;
+            const uID = localStorage.getItem('azadUser'); // Fixed ID from index.html
+
+            if(!amt || amt < 100) {
+                return alert("Kam se kam ₹100 ka deposit karein.");
+            }
+            if(!utr || utr.length < 12) {
+                return alert("Kripya sahi 12-digit UTR number daalein.");
+            }
+
+            // Push to Firebase
+            db.ref('Requests/Deposits').push({
+                userID: uID,
+                amount: parseFloat(amt),
+                utr: utr,
+                status: 'Pending',
+                timestamp: new Date().toLocaleString()
+            }).then(() => {
+                alert("Request Submitted! Admin check karke 5 minute mein balance add kar dega.");
+                window.location.href = 'index.html';
+            }).catch(err => {
+                alert("Error: " + err.message);
+            });
+        }
+    </script>
+</body>
+</html>
